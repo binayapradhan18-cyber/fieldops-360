@@ -11,7 +11,10 @@
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
-    "dev": "npm run db:up && npm run dev -w @fieldops/api"
+    "dev": "npm run db:up && npm run dev -w @fieldops/api",
+    "dev:desktop": "npm run dev -w @fieldops/desktop",
+    "dev:admin": "npm run dev -w @fieldops/admin",
+    "dev:mobile": "npm run start -w @fieldops/mobile"
   },
   "keywords": [],
   "author": "",
