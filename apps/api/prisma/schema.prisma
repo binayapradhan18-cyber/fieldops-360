@@ -1,0 +1,56 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Organization {
+  id        Int      @id @default(autoincrement())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  users     User[]
+  roles     Role[]
+}
+
+model User {
+  id             Int          @id @default(autoincrement())
+  email          String
+  name           String
+  phone          String?
+  passwordHash   String
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  organizationId Int
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  roleId         Int
+  role           Role         @relation(fields: [roleId], references: [id])
+
+  @@unique([organizationId, email])
+}
+
+model Role {
+  id             Int          @id @default(autoincrement())
+  name           String
+  organizationId Int
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  users          User[]
+  permissions    Permission[]
+
+  @@unique([organizationId, name])
+}
+
+model Permission {
+  id          Int    @id @default(autoincrement())
+  key         String @unique
+  description String
+  roles       Role[]
+}
