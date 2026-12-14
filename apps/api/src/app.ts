@@ -1,10 +1,12 @@
 import express from 'express';
+import swaggerUi from 'swagger-ui-express';
 import { APP_NAME } from '@fieldops/shared';
 import { requestLogger } from './middleware/request-logger.ts';
 import { errorHandler, notFound } from './middleware/error-handler.ts';
 import { isDatabaseUp } from './db.ts';
 import { authRouter } from './auth/auth.routes.ts';
 import { usersRouter } from './users/users.routes.ts';
+import { openApiDocument } from './openapi.ts';
 
 export const app = express();
 
@@ -22,6 +24,11 @@ app.get('/health', async (req, res) => {
     time: new Date().toISOString(),
   });
 });
+
+app.get('/docs.json', (req, res) => {
+  res.json(openApiDocument);
+});
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiDocument));
 
 app.use('/auth', authRouter);
 app.use('/users', usersRouter);
