@@ -3,11 +3,13 @@ import { APP_NAME } from '@fieldops/shared';
 import { requestLogger } from './middleware/request-logger.ts';
 import { errorHandler, notFound } from './middleware/error-handler.ts';
 import { isDatabaseUp } from './db.ts';
+import { authRouter } from './auth/auth.routes.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 4000);
 
 app.use(requestLogger);
+app.use(express.json());
 
 app.get('/health', async (req, res) => {
   const databaseUp = await isDatabaseUp();
@@ -18,7 +20,7 @@ app.get('/health', async (req, res) => {
     time: new Date().toISOString(),
   });
 });
-
+app.use('/auth', authRouter);
 app.use(notFound);
 app.use(errorHandler);
 

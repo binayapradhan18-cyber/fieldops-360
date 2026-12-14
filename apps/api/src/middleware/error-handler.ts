@@ -8,6 +8,10 @@ export function notFound(req: Request, res: Response) {
 }
 
 export function errorHandler(error: unknown, req: Request, res: Response, _next: NextFunction) {
+  if (error instanceof SyntaxError && 'status' in error && error.status === 400) {
+    res.status(400).json({ error: 'invalid_json', message: 'The request body is not valid JSON' });
+    return;
+  }
   console.error(error);
   res.status(500).json({
     error: 'internal_error',
