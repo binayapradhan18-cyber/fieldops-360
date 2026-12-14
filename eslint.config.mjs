@@ -10,4 +10,20 @@ export default [
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
+  {
+    files: ['apps/api/src/**/*.routes.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/prisma.ts'],
+              message: 'Routes must not query the database directly. Use a service or repository.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];

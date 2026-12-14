@@ -1,19 +1,10 @@
 import { Router } from 'express';
-import type { Response } from 'express';
-import { z } from 'zod';
 import { loginSchema, refreshSchema } from './auth.schemas.ts';
 import { login, logout, refresh } from './auth.service.ts';
 import { authenticate } from '../middleware/authenticate.ts';
+import { sendValidationError } from '../validation.ts';
 
 export const authRouter = Router();
-
-function sendValidationError(res: Response, error: z.ZodError) {
-  res.status(400).json({
-    error: 'validation_failed',
-    message: 'Check the fields and try again',
-    fields: z.flattenError(error).fieldErrors,
-  });
-}
 
 authRouter.post('/login', async (req, res) => {
   const result = loginSchema.safeParse(req.body);
