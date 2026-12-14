@@ -21,3 +21,10 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
   req.user = user;
   next();
 }
+
+export function currentUser(req: Request): TokenUser {
+  if (!req.user) {
+    throw new Error('currentUser was used on a route that has no authenticate middleware');
+  }
+  return req.user;
+}

@@ -4,6 +4,7 @@ import { requestLogger } from './middleware/request-logger.ts';
 import { errorHandler, notFound } from './middleware/error-handler.ts';
 import { isDatabaseUp } from './db.ts';
 import { authRouter } from './auth/auth.routes.ts';
+import { usersRouter } from './users/users.routes.ts';
 
 const app = express();
 const PORT = Number(process.env.PORT ?? 4000);
@@ -21,6 +22,7 @@ app.get('/health', async (req, res) => {
   });
 });
 app.use('/auth', authRouter);
+app.use('/users', usersRouter);
 app.use(notFound);
 app.use(errorHandler);
 

@@ -10,3 +10,6 @@ export const TASK_STATUSES = [
 ] as const;
 
 export type TaskStatus = (typeof TASK_STATUSES)[number];
+export const PERMISSIONS = ['user.manage', 'task.create', 'task.approve', 'task.view'] as const;
+
+export type PermissionKey = (typeof PERMISSIONS)[number];

@@ -1,16 +1,39 @@
 import { hashPassword } from '../src/password.ts';
 import { prisma } from '../src/prisma.ts';
 
-const adminEmail = process.env.SEED_ADMIN_EMAIL;
-const adminPassword = process.env.SEED_ADMIN_PASSWORD;
-if (!adminEmail || !adminPassword) {
-  throw new Error('Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD in apps/api/.env before seeding');
+function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Set ${name} in apps/api/.env before seeding`);
+  }
+  return value;
 }
 
 const permissions = [
   { key: 'user.manage', description: 'Create and change users' },
   { key: 'task.create', description: 'Create and assign tasks' },
   { key: 'task.approve', description: 'Approve or send back submitted tasks' },
+  { key: 'task.view', description: 'See tasks' },
+];
+
+const roles = [
+  { name: 'Admin', permissions: permissions.map((permission) => permission.key) },
+  { name: 'Field Worker', permissions: ['task.view'] },
+];
+
+const users = [
+  {
+    email: requireEnv('SEED_ADMIN_EMAIL'),
+    password: requireEnv('SEED_ADMIN_PASSWORD'),
+    name: 'Demo Admin',
+    role: 'Admin',
+  },
+  {
+    email: requireEnv('SEED_WORKER_EMAIL'),
+    password: requireEnv('SEED_WORKER_PASSWORD'),
+    name: 'Demo Worker',
+    role: 'Field Worker',
+  },
 ];
 
 for (const permission of permissions) {
@@ -27,27 +50,33 @@ const organization = await prisma.organization.upsert({
   create: { name: 'Demo Organization', slug: 'demo' },
 });
 
-const role = await prisma.role.upsert({
-  where: { organizationId_name: { organizationId: organization.id, name: 'Admin' } },
-  update: { permissions: { set: permissions.map((permission) => ({ key: permission.key })) } },
-  create: {
-    name: 'Admin',
-    organizationId: organization.id,
-    permissions: { connect: permissions.map((permission) => ({ key: permission.key })) },
-  },
-});
+for (const role of roles) {
+  const keys = role.permissions.map((key) => ({ key }));
+  await prisma.role.upsert({
+    where: { organizationId_name: { organizationId: organization.id, name: role.name } },
+    update: { permissions: { set: keys } },
+    create: { name: role.name, organizationId: organization.id, permissions: { connect: keys } },
+  });
+}
 
-const user = await prisma.user.upsert({
-  where: { organizationId_email: { organizationId: organization.id, email: adminEmail } },
-  update: {},
-  create: {
-    email: adminEmail,
-    name: 'Demo Admin',
-    passwordHash: await hashPassword(adminPassword),
-    organizationId: organization.id,
-    roleId: role.id,
-  },
-});
+for (const user of users) {
+  const role = await prisma.role.findUniqueOrThrow({
+    where: { organizationId_name: { organizationId: organization.id, name: user.role } },
+  });
+  await prisma.user.upsert({
+    where: { organizationId_email: { organizationId: organization.id, email: user.email } },
+    update: { roleId: role.id },
+    create: {
+      email: user.email,
+      name: user.name,
+      passwordHash: await hashPassword(user.password),
+      organizationId: organization.id,
+      roleId: role.id,
+    },
+  });
+}
 
-console.log(`Seeded: organization "${organization.name}", role "${role.name}", user ${user.email}`);
+console.log(
+  `Seeded: organization "${organization.name}", ${roles.length} roles, ${users.length} users`,
+);
 await prisma.$disconnect();
