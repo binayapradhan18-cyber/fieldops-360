@@ -15,16 +15,21 @@ FieldOps 360 is a learning project. The owner is building it to learn each techn
 
 ## Stack
 
-| Part          | Tool                                            |
-| ------------- | ----------------------------------------------- |
-| Runtime       | Node.js 24, npm 11 workspaces                   |
-| Language      | TypeScript 6                                    |
-| API           | Express 5, `pg` driver, PostgreSQL 18 in Docker |
-| Web clients   | React 19 with Vite 8                            |
-| Mobile client | React Native with Expo SDK 58                   |
-| Code quality  | ESLint 10 with typescript-eslint, Prettier 3    |
+| Part              | Tool                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------- |
+| Runtime           | Node.js 24, npm 11 workspaces                                                         |
+| Language          | TypeScript 6                                                                          |
+| API               | Express 5, `pg` driver, PostgreSQL 18 in Docker                                       |
+| Database access   | Prisma 7 with the `pg` adapter, client generated into `apps/api/src/generated/prisma` |
+| Validation        | Zod 4                                                                                 |
+| Authentication    | JWT with `jose`, Argon2id from `node:crypto`                                          |
+| API documentation | `swagger-ui-express`, request bodies from the Zod schemas                             |
+| Tests             | Jest 30 with Supertest, on a real test database                                       |
+| Web clients       | React 19 with Vite 8                                                                  |
+| Mobile client     | React Native with Expo SDK 58                                                         |
+| Code quality      | ESLint 10 with typescript-eslint, Prettier 3                                          |
 
-Planned for later phases: Prisma, JWT authentication, Redux Toolkit with RTK Query, SQLite for offline use on mobile, Swagger, Jest, and a Python FastAPI service in Phase 10.
+Planned for later phases: Redux Toolkit with RTK Query, SQLite for offline use on mobile, and a Python FastAPI service in Phase 10.
 
 Two versions are held back on purpose:
 
@@ -56,8 +61,11 @@ Run all of these from the project root.
 | `npm run typecheck`                   | Checks types in every workspace                        |
 | `npm run lint`                        | Runs ESLint                                            |
 | `npm run format`                      | Formats every file                                     |
+| `npm test`                            | Runs the API tests. Needs the database to be running.  |
 
-Before any commit, `npm run format:check`, `npm run typecheck` and `npm run lint` must all pass.
+Prisma commands run inside `apps/api`: `npx prisma migrate dev --name <name>`, `npx prisma generate`, `npx prisma db seed`.
+
+Before any commit, `npm run format:check`, `npm run typecheck`, `npm run lint` and `npm test` must all pass.
 
 ## Conventions
 
@@ -66,9 +74,16 @@ Before any commit, `npm run format:check`, `npm run typecheck` and `npm run lint
 - **Shared values go in `packages/shared`** and are imported by package name, `@fieldops/shared`.
 - **Settings go in `.env` files,** never in code. Every `.env` file has an `.env.example` next to it.
 - **Imports between the API's own files end in `.ts`.** Types are imported with `import type`.
-- **Middleware order in the API:** request logger, then routes, then the not-found handler, then the error handler.
+- **Middleware order in the API:** request logger, then the JSON body parser, then routes, then the not-found handler, then the error handler. The app is built in `src/app.ts`; `src/index.ts` only starts the server.
 - **The API answers in JSON,** including for errors. Error details go to the terminal, not to the client.
-- **No table is created or changed by hand.** From Phase 2, every database change is a Prisma migration file that is committed.
+- **No table is created or changed by hand.** Every database change is a Prisma migration file that is committed. After a schema change, run the migration and then `npx prisma generate`.
+- **Each feature has its own folder** in `apps/api/src`, with a routes file, and a service or repository for the database work.
+- **Route files never import Prisma.** A lint rule blocks it. Data that belongs to an organization is read and changed only through a repository bound to the caller's organization, such as `usersIn(organizationId)`.
+- **A record of another organization answers 404,** the same as a record that does not exist.
+- **Protected routes use `authenticate`, then `requirePermission('<key>')`.** Permission keys are defined once in `packages/shared`.
+- **Request input is checked with a Zod schema.** A failed check answers 400 through `sendValidationError`.
+- **A type error is fixed, never hidden.** No `as any`, `@ts-ignore` or `@ts-expect-error`. When a library has no types, look for its `@types/<name>` package.
+- **Every new endpoint gets tests and an entry in `src/openapi.ts`.** Tests live in `apps/api/tests` and use the `fieldops_test` database. The reset helper refuses any other database.
 - **The database uses port 5433** on the host. Port 5432 belongs to a locally installed PostgreSQL that must not be touched.
 - **The Android emulator on this machine belongs to other work.** Use the owner's phone with Expo Go.
 
@@ -82,10 +97,22 @@ Before any commit, `npm run format:check`, `npm run typecheck` and `npm run lint
 ## Secrets
 
 - Never print, display or record a real password, key or token. To compare values, compare them without showing them.
-- An `.env.example` file holds placeholders only, such as `change-me`. Check every example file for real values before each commit.
+- An `.env.example` file holds placeholders only, such as `change-me`. Check every example file for real values before each commit. The same holds for `.env.test.example`.
 
 ## Where we are
 
-The project follows a roadmap of 11 phases. Phase 1, project setup, is complete with this file. Phase 2 is authentication and authorization, and it starts with Prisma and the first migration.
+The project follows a roadmap of 11 phases.
+
+| Phase | Subject                              | State       |
+| ----- | ------------------------------------ | ----------- |
+| 1     | Project setup and architecture       | Complete    |
+| 2     | Authentication and authorization     | Complete    |
+| 3     | PostgreSQL database and backend APIs | Not started |
+
+Phase 2 left these in place: the models Organization, User, Role, Permission and RefreshToken; login, refresh, logout and `/auth/me`; permission checks; a users list scoped to the caller's organization; 12 tests, including the tenant isolation tests; and the documentation page at `/docs`.
+
+Known gaps from Phase 2, accepted for now: no rate limit on login, no alarm when a used refresh token is presented again, expired refresh tokens are not cleaned up, and the permissions inside an access token can be up to 15 minutes old.
+
+Phase 3 starts with a diagram of all 16 modules and their relations, before any schema is written. Then the models are added in slices, with one migration per slice, starting with projects and tasks.
 
 Update this section when a phase ends.
